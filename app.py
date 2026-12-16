@@ -330,15 +330,19 @@ konusunu çalışan öğrenciler.
     with col_src:
         st.markdown(t(
             """
+**Dataset.** *Agriculture and income groups, 2000-2021* (`data/agri_income.csv`), built for this project
+
 **Source.** World Bank, licensed CC BY 4.0
-- [World Development Indicators](https://databank.worldbank.org/source/world-development-indicators) - the predictors
+-[World Development Indicators](https://databank.worldbank.org/source/world-development-indicators) - the predictors
 - [Historical income classification](https://datahelpdesk.worldbank.org/knowledgebase/articles/906519) - the target
 
 Both were merged with `prepare_data.py` (see the GitHub repository).
 """,
             """
+**Veri seti.** *Tarım ve gelir grupları, 2000-2021* (`data/agri_income.csv`), bu proje için oluşturuldu
+
 **Kaynak.** Dünya Bankası, CC BY 4.0 lisanslı
-- [World Development Indicators](https://databank.worldbank.org/source/world-development-indicators) - tahmin değişkenleri
+-[World Development Indicators](https://databank.worldbank.org/source/world-development-indicators) - tahmin değişkenleri
 - [Gelire göre tarihsel sınıflandırma](https://datahelpdesk.worldbank.org/knowledgebase/articles/906519) - hedef
 
 İkisi `prepare_data.py` ile birleştirildi (GitHub reposuna bakınız).
@@ -478,20 +482,18 @@ with tab2:
         rho = df[[x_var, y_var]].corr(method="spearman").iloc[0, 1]
         st.markdown(t(
             f"""
-Each dot is one country in one year. The two indicators have a Spearman correlation of **{rho:.2f}**.
+Each dot is one country in one year; the Spearman correlation of the two indicators is **{rho:.2f}**.
 {VAR_NOTES[x_var]} {VAR_NOTES[y_var]}
 
-Where the colours form separate bands, the two indicators already split the groups. In the default
-view low-income countries sit at high farm employment and low yields, high-income countries in the
-opposite corner, and the two middle groups overlap - they will be the hardest to tell apart.
+Where the colours form separate bands, these two indicators already split the income groups; where
+they mix - usually the two middle groups - the model will find it hardest.
 """,
             f"""
-Her nokta bir ülkenin bir yılıdır. İki gösterge arasındaki Spearman korelasyonu **{num(rho, 2)}**.
+Her nokta bir ülkenin bir yılıdır; iki gösterge arasındaki Spearman korelasyonu **{num(rho, 2)}**.
 {VAR_NOTES[x_var]} {VAR_NOTES[y_var]}
 
-Renkler ayrı bantlar oluşturuyorsa bu iki gösterge grupları zaten ayırıyor demektir. Varsayılan
-görünümde düşük gelirli ülkeler yüksek tarım istihdamı ve düşük verim bölgesinde, yüksek gelirli
-ülkeler karşı köşede; iki orta grup ise iç içe - en zor ayrılacak gruplar bunlar.
+Renklerin ayrı bantlar oluşturduğu yerde bu iki gösterge gelir gruplarını zaten ayırıyor; karıştıkları
+yerde - genellikle iki orta grupta - model en çok zorlanacak.
 """,
         ))
 
@@ -534,20 +536,20 @@ görünümde düşük gelirli ülkeler yüksek tarım istihdamı ve düşük ver
         far_above = values.mean() > 1.2 * values.median()
         st.markdown(t(
             f"""
-The bars show how often each value occurs. The distribution is **{shape}** (skewness {skew:.2f}):
-the mean ({num(values.mean())}) is {'well above' if far_above else 'close to'} the median
-({num(values.median())}) and the largest value is {num(values.max())}. {VAR_NOTES[hist_var]}
+The bars show how often each value occurs; the distribution is **{shape}** (skewness {skew:.2f}), with
+the mean ({num(values.mean())}) {'well above' if far_above else 'close to'} the median ({num(values.median())})
+and a largest value of {num(values.max())}. {VAR_NOTES[hist_var]}
 
-Skewed indicators with extreme values are why missing values are filled with the **median**, not the
-mean (step 3). Random Forest is not disturbed by them, because it only compares values with thresholds.
+Skew and extreme values are why gaps are filled with the **median** (step 3); Random Forest is not
+disturbed by them, because it only compares values with thresholds.
 """,
             f"""
-Çubuklar her değerin ne sıklıkla görüldüğünü gösterir. Dağılım **{shape}** (çarpıklık {num(skew, 2)}):
+Çubuklar her değerin ne sıklıkla görüldüğünü gösterir; dağılım **{shape}** (çarpıklık {num(skew, 2)}),
 ortalama ({num(values.mean())}) medyanın ({num(values.median())}) {'oldukça üstünde' if far_above else 'yakınında'}
 ve en büyük değer {num(values.max())}. {VAR_NOTES[hist_var]}
 
-Aşırı değerler içeren çarpık göstergeler, eksik değerlerin ortalama yerine **medyanla** doldurulmasının
-nedeni (3. adım). Random Forest bunlardan etkilenmez, çünkü değerleri yalnızca eşiklerle karşılaştırır.
+Çarpıklık ve uç değerler, boşlukların **medyanla** doldurulmasının nedeni (3. adım); Random Forest bunlardan
+etkilenmez, çünkü değerleri yalnızca eşiklerle karşılaştırır.
 """,
         ))
 
@@ -578,12 +580,11 @@ nedeni (3. adım). Random Forest bunlardan etkilenmez, çünkü değerleri yaln�
         monotonic = med.is_monotonic_increasing or med.is_monotonic_decreasing
         ratio = med.max() / max(med.min(), 1e-9)  # how far apart the extreme groups are
         if monotonic and ratio >= 3:
-            verdict = t("The medians change steadily and strongly from low to high income, and the boxes of the "
-                        "extreme groups barely overlap: a **strong predictor**. Where neighbouring boxes overlap, "
-                        "the model will make mistakes.",
-                        "Medyanlar düşükten yüksek gelire doğru düzenli ve güçlü biçimde değişiyor, uç grupların "
-                        "kutuları neredeyse hiç örtüşmüyor: **güçlü bir tahmin değişkeni**. Komşu kutuların "
-                        "örtüştüğü yerlerde model hata yapacak.")
+            verdict = t("The medians change steadily and strongly from low to high income and the extreme groups "
+                        "barely overlap: a **strong predictor**, though overlapping neighbouring boxes mean some mistakes.",
+                        "Medyanlar düşükten yüksek gelire doğru düzenli ve güçlü biçimde değişiyor, uç gruplar "
+                        "neredeyse hiç örtüşmüyor: **güçlü bir tahmin değişkeni**; yine de komşu kutuların örtüşmesi "
+                        "bazı hatalar demek.")
         elif monotonic and ratio >= 1.5:
             verdict = t("The medians change steadily but moderately and the boxes overlap a lot: a **moderate "
                         "predictor** that helps mainly together with others.",
@@ -597,14 +598,14 @@ nedeni (3. adım). Random Forest bunlardan etkilenmez, çünkü değerleri yaln�
         medians_text = ", ".join(f"{c} {num(v)}" for c, v in med.items())
         st.markdown(t(
             f"""
-Each box holds the middle half of the countries in a group; the line is the median and the dots
-are outliers. Medians: {medians_text}. {VAR_NOTES[box_var]}
+Each box holds the middle half of a group (line = median, dots = outliers); medians: {medians_text}.
+{VAR_NOTES[box_var]}
 
 {verdict}
 """,
             f"""
-Her kutu, gruptaki ülkelerin ortadaki yarısını içerir; çizgi medyan, noktalar aykırı değerlerdir.
-Medyanlar: {medians_text}. {VAR_NOTES[box_var]}
+Her kutu bir grubun ortadaki yarısını içerir (çizgi = medyan, noktalar = aykırı değerler); medyanlar: {medians_text}.
+{VAR_NOTES[box_var]}
 
 {verdict}
 """,
@@ -994,8 +995,9 @@ different scales and the extreme values in this data, it works with numbers and 
 together, and it shows which indicators it relies on (step 4). `random_state=42` makes the results
 repeatable; the other settings are left at their defaults so nothing is tuned on the test set.
 
-All steps that learn from the data - the medians for filling gaps and the list of regions - sit in one
-pipeline that is fitted on the training data only. The test set and your input in step 6 go through the
+There is no scaler, following the scale check in step 3: Random Forest does not need one. All steps that
+learn from the data - the medians for filling gaps and the list of regions - sit in one pipeline that is
+fitted on the training data only. The test set and your input in step 6 go through the
 same pipeline.
 """,
             """
@@ -1004,8 +1006,9 @@ Random Forest 200 karar ağacını birleştirir. kNN yerine seçilmesinin nedenl
 hangi göstergelere dayandığını göstermesi (4. adım). `random_state=42` sonuçları tekrarlanabilir kılıyor;
 test setine göre ayar yapılmasın diye diğer ayarlar varsayılan değerlerinde bırakıldı.
 
-Veriden öğrenen tüm adımlar - boşlukları doldurmak için medyanlar ve bölge listesi - yalnızca eğitim
-verisine fit edilen tek bir pipeline içinde. Test seti ve 6. adımdaki girdiniz de aynı pipeline'dan geçiyor.
+3. adımdaki ölçek kontrolüne göre ölçekleyici kullanılmıyor: Random Forest'ın buna ihtiyacı yok. Veriden
+öğrenen tüm adımlar - boşlukları doldurmak için medyanlar ve bölge listesi - yalnızca eğitim verisine fit
+edilen tek bir pipeline içinde. Test seti ve 6. adımdaki girdiniz de aynı pipeline'dan geçiyor.
 """,
         ))
         with st.expander(t("Show the pipeline code", "Pipeline kodunu göster")):
