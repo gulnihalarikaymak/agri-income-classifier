@@ -265,13 +265,157 @@ development.
 # =============================================================================
 with tab2:
     st.header("Data visualization")
-    # Tip: use st.columns([2, 1]) -> chart on the left, explanation on the right.
-    # Tip: st.selectbox to let the user pick the variable.
+    st.markdown(
+        "All charts use the whole dataset (exploration only - nothing here changes the data the "
+        "model uses). Colours always go from **red = Low** to **blue = High** income. "
+        "Use the drop-down menus to explore other variables; the explanations update with them."
+    )
 
-    # TODO: Scatter plot - two numeric variables coloured by income group
-    # TODO: Histogram   - distribution of one numeric variable (skewness?)
-    # TODO: Box plot    - one numeric variable across the income groups
-    # For each: fig, ax = plt.subplots() ... st.pyplot(fig), plus a 2-4 sentence explanation
+    # What each variable tells us - used in the explanations below
+    VAR_NOTES = {
+        "agri_value_added_pct_gdp": "In poorer economies farming is a large part of total output; as other sectors grow, its share shrinks.",
+        "agri_employment_pct": "This is the classic sign of structural transformation: workers leave farming as a country gets richer.",
+        "cereal_yield_kg_per_ha": "Higher yields reflect better seeds, machinery, irrigation and fertilizer - all easier to afford in richer countries.",
+        "fertilizer_kg_per_ha": "Fertilizer is an input that costs money, so its use rises with income; a few tiny or desert economies (e.g. Faroe Islands, Singapore) report extreme values.",
+        "arable_land_pct": "This mostly reflects geography (climate, terrain) rather than development, so it is not expected to separate the classes well.",
+        "agri_land_pct": "Includes pasture; it depends a lot on geography, with only a weak link to income.",
+        "rural_population_pct": "Urbanisation goes hand in hand with development, so richer countries have a smaller rural share.",
+        "food_production_index": "An index relative to 2014-2016 (=100) that mainly captures growth over time within a country, not the level of development.",
+    }
+
+    def class_medians(col: str) -> pd.Series:
+        return df.groupby(TARGET)[col].median().reindex(CLASS_ORDER)
+
+    # --- 1) Scatter plot -------------------------------------------------------
+    st.subheader("1 · Scatter plot: two indicators coloured by income group")
+    s1, s2, s3 = st.columns([2, 2, 1])
+    x_var = s1.selectbox("x-axis", NUMERIC_FEATURES, index=NUMERIC_FEATURES.index("agri_employment_pct"),
+                         format_func=LABELS.get, key="scatter_x")
+    y_var = s2.selectbox("y-axis", NUMERIC_FEATURES, index=NUMERIC_FEATURES.index("cereal_yield_kg_per_ha"),
+                         format_func=LABELS.get, key="scatter_y")
+    log_y = s3.checkbox("log scale (y)", value=True, key="scatter_log")
+
+    col_chart, col_text = st.columns([2, 1])
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 4.5))
+        sns.scatterplot(data=df, x=x_var, y=y_var, hue=TARGET, hue_order=CLASS_ORDER,
+                        palette=PALETTE, s=14, alpha=0.6, edgecolor=None, ax=ax)
+        if log_y:
+            ax.set_yscale("log")
+        ax.set_title(f"{LABELS[y_var]} vs {LABELS[x_var]}")
+        ax.set_xlabel(LABELS[x_var])
+        ax.set_ylabel(LABELS[y_var] + (" - log scale" if log_y else ""))
+        ax.legend(title="Income group", fontsize=8)
+        st.pyplot(fig)
+        plt.close(fig)
+    with col_text:
+        rho = df[[x_var, y_var]].corr(method="spearman").iloc[0, 1]
+        st.markdown(
+            f"""
+**What it shows:** each dot is one country-year; its colour is the income group.
+
+**What we observe:** the two indicators have a Spearman correlation of **{rho:.2f}**.
+{VAR_NOTES[x_var]} {VAR_NOTES[y_var]}
+
+**Meaning for classification:** if the colours form separate bands, these two variables
+together already separate the classes. With the default pair, *Low*-income countries sit at
+high farm employment and low yields, *High*-income countries at the opposite corner, while the
+two middle groups **overlap** - they will be the hardest to tell apart.
+"""
+        )
+        if log_y:
+            st.caption("The log scale is used because yields and fertilizer use are strongly right-skewed.")
+
+    st.divider()
+
+    # --- 2) Histogram ----------------------------------------------------------
+    st.subheader("2 · Histogram: distribution of one indicator")
+    h1, h2 = st.columns([3, 1])
+    hist_var = h1.selectbox("Variable", NUMERIC_FEATURES, index=NUMERIC_FEATURES.index("fertilizer_kg_per_ha"),
+                            format_func=LABELS.get, key="hist_var")
+    clip = h2.checkbox("hide top 1% (zoom)", value=True, key="hist_clip")
+
+    col_chart, col_text = st.columns([2, 1])
+    values = df[hist_var].dropna()
+    shown = values[values <= values.quantile(0.99)] if clip else values
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.hist(shown, bins=40, color="#4575b4", edgecolor="white")
+        ax.axvline(values.mean(), color="#d7301f", linestyle="--", label=f"mean = {values.mean():,.1f}")
+        ax.axvline(values.median(), color="black", linestyle=":", label=f"median = {values.median():,.1f}")
+        ax.set_title(f"Distribution of {LABELS[hist_var]}")
+        ax.set_xlabel(LABELS[hist_var])
+        ax.set_ylabel("Number of country-years")
+        ax.legend()
+        st.pyplot(fig)
+        plt.close(fig)
+    with col_text:
+        skew = values.skew()
+        shape = ("strongly right-skewed" if skew > 1 else "moderately right-skewed" if skew > 0.5
+                 else "roughly symmetric" if skew > -0.5 else "left-skewed")
+        st.markdown(
+            f"""
+**What it shows:** how often each value of the indicator occurs.
+
+**What we observe:** the distribution is **{shape}** (skewness = {skew:.2f}); the mean
+({values.mean():,.1f}) is {'well above' if values.mean() > 1.2 * values.median() else 'close to'}
+the median ({values.median():,.1f}). The maximum is {values.max():,.1f}.
+{VAR_NOTES[hist_var]}
+
+**Meaning for classification:** skewed variables with extreme values are one reason to fill
+missing values with the **median** instead of the mean (Tab 3). Random Forest is not disturbed
+by skewness or outliers, because it only uses thresholds.
+"""
+        )
+
+    st.divider()
+
+    # --- 3) Box plot -----------------------------------------------------------
+    st.subheader("3 · Box plot: one indicator across income groups")
+    b1, b2 = st.columns([3, 1])
+    box_var = b1.selectbox("Variable", NUMERIC_FEATURES, index=NUMERIC_FEATURES.index("agri_employment_pct"),
+                           format_func=LABELS.get, key="box_var")
+    box_log = b2.checkbox("log scale", value=False, key="box_log")
+
+    col_chart, col_text = st.columns([2, 1])
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 4))
+        sns.boxplot(data=df, x=TARGET, y=box_var, hue=TARGET, order=CLASS_ORDER, hue_order=CLASS_ORDER,
+                    palette=PALETTE, fliersize=2, legend=False, ax=ax)
+        if box_log:
+            ax.set_yscale("log")
+        ax.set_title(f"{LABELS[box_var]} by income group")
+        ax.set_xlabel("Income group")
+        ax.set_ylabel(LABELS[box_var] + (" - log scale" if box_log else ""))
+        st.pyplot(fig)
+        plt.close(fig)
+    with col_text:
+        med = class_medians(box_var)
+        monotonic = med.is_monotonic_increasing or med.is_monotonic_decreasing
+        ratio = med.max() / max(med.min(), 1e-9)  # how far apart the extreme groups are
+        if monotonic and ratio >= 3:
+            trend = "They change **steadily and strongly** from Low to High income."
+            meaning = ("the boxes of the extreme groups barely overlap, so this is a **strong predictor**; "
+                       "the overlap between neighbouring groups shows where the model will make mistakes.")
+        elif monotonic and ratio >= 1.5:
+            trend = "They change steadily but **moderately** from Low to High income."
+            meaning = "the boxes overlap a lot, so this variable is a **moderate predictor** that helps mainly in combination with others."
+        else:
+            trend = "The differences between the groups are **small**" + ("." if monotonic else " and not steady.")
+            meaning = "the boxes overlap heavily, so this variable alone is a **weak predictor**."
+        st.markdown(
+            f"""
+**What it shows:** the median (line), the middle 50% (box) and outliers (dots) of the
+indicator in each income group.
+
+**What we observe:** the medians are
+{', '.join(f'*{c}* {v:,.1f}' for c, v in med.items())}.
+{trend}
+{VAR_NOTES[box_var]}
+
+**Meaning for classification:** {meaning}
+"""
+        )
 
 # =============================================================================
 # TAB 3 - Pre-processing (demonstration on the whole data is allowed here)
