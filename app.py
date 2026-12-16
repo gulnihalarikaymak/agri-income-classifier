@@ -14,7 +14,7 @@ import streamlit as st
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
@@ -723,10 +723,114 @@ the signal.
 # =============================================================================
 with tab5:
     st.header("Classification model")
-    # TODO: explain the grouped 80/20 split and the leakage-free Pipeline
-    # TODO: explain why Random Forest (vs kNN)
-    # TODO: show test accuracy and error rate (also in the sidebar)
-    # Optional: confusion matrix / classification report
+    col_main, col_perf = st.columns([3, 1])
+
+    # Model performance beside the model area (also in the sidebar)
+    with col_perf:
+        st.markdown("#### Test performance")
+        st.metric("Accuracy", f"{accuracy:.1%}")
+        st.metric("Error rate (1 - accuracy)", f"{error_rate:.1%}")
+        st.caption(f"{len(y_test):,} test rows from {df.loc[X_test.index, 'iso3'].nunique()} countries never seen in training.")
+
+    with col_main:
+        # --- Train / test split ------------------------------------------------
+        st.subheader("1 · Train / test split (80 / 20, grouped by country)")
+        split_info = pd.DataFrame({
+            "rows": [len(X_train), len(X_test)],
+            "countries": [df.loc[X_train.index, "iso3"].nunique(), df.loc[X_test.index, "iso3"].nunique()],
+        }, index=["training set", "test set"])
+        dist = pd.concat([y_train.value_counts(normalize=True), y_test.value_counts(normalize=True)], axis=1)
+        dist.columns = ["training set", "test set"]
+        dist = dist.reindex(CLASS_ORDER).T.map("{:.0%}".format)
+        st.dataframe(pd.concat([split_info, dist], axis=1), width="stretch")
+        st.markdown(
+            """
+The data are split with `GroupShuffleSplit(test_size=0.2, random_state=42)` using the country
+code as group: **20% of the countries** go to the test set with all their years. A normal random
+row split would put, for example, *Türkiye 2015* in training and *Türkiye 2016* in testing. These
+two rows are almost identical, so the model could simply "recognise" the country and the test
+accuracy would look better than it really is (**data leakage**). With the grouped split, the
+test answers the honest question: *how well does the model classify a country it has never seen?*
+
+All four classes appear in both sets. Their proportions differ somewhat (the test set has more
+*Lower-middle* and fewer *High* rows), because whole countries are moved at once and a grouped
+split cannot stratify exactly. This is why the per-class results below are also shown.
+"""
+        )
+        with st.expander("Countries in the test set"):
+            st.write(", ".join(sorted(df.loc[X_test.index, "country"].unique())))
+
+        # --- Pipeline ----------------------------------------------------------
+        st.subheader("2 · Leakage-free pipeline")
+        st.code(
+            """Pipeline([
+    ("preprocessor", ColumnTransformer([
+        ("num", SimpleImputer(strategy="median"), NUMERIC_FEATURES),        # 8 indicators
+        ("cat", OneHotEncoder(handle_unknown="ignore"), ["region"]),
+    ])),
+    ("classifier", RandomForestClassifier(n_estimators=200, random_state=42)),
+])
+model.fit(X_train, y_train)     # medians and region list are learned from the training set only""",
+            language="python",
+        )
+        st.markdown(
+            """
+Every step that learns something from the data (the **medians** for imputation and the **list of
+regions** for encoding) is fitted inside `model.fit(X_train, y_train)`. The test set and the user's
+input in Tab 6 are passed to the same `model.predict()`, so they are transformed with the
+training statistics. **No scaler** is used - see the scale check in Tab 3.
+"""
+        )
+
+        # --- Why Random Forest -------------------------------------------------
+        st.subheader("3 · Why Random Forest instead of kNN?")
+        st.markdown(
+            """
+- **Scale:** our indicators range from percentages to tens of thousands of kg/ha. Random Forest
+  is not affected by scale, while kNN would need careful normalization.
+- **Skewness and outliers:** trees only use thresholds, so the extreme values of a few small
+  economies do not distort the model; in kNN they would distort the distances.
+- **Mixed data types:** numeric indicators and one-hot encoded regions work together naturally.
+- **Interpretability:** Random Forest provides the feature importances used in Tab 4.
+- **Settings:** 200 trees (enough for stable results) and `random_state=42` so the results are
+  reproducible; other hyper-parameters are left at their defaults to avoid tuning on the test set.
+"""
+        )
+
+        # --- Evaluation --------------------------------------------------------
+        st.subheader("4 · Where does the model make mistakes?")
+        cm = confusion_matrix(y_test, y_pred, labels=CLASS_ORDER)
+        col_cm, col_text = st.columns([3, 2])
+        with col_cm:
+            fig, ax = plt.subplots(figsize=(5.5, 4.5))
+            sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", xticklabels=CLASS_ORDER,
+                        yticklabels=CLASS_ORDER, cbar=False, ax=ax)
+            ax.set_title("Confusion matrix (test set)")
+            ax.set_xlabel("Predicted income group")
+            ax.set_ylabel("True income group")
+            st.pyplot(fig)
+            plt.close(fig)
+        with col_text:
+            errors = cm.sum() - np.trace(cm)
+            adjacent = sum(cm[i, j] for i in range(4) for j in range(4) if abs(i - j) == 1)
+            st.markdown(
+                f"""
+**Reading the matrix:** the diagonal shows correct predictions. Of the {errors} errors,
+**{adjacent} ({adjacent / errors:.0%}) are between neighbouring groups** (e.g. *Lower-middle*
+predicted as *Upper-middle*); the model almost never confuses *Low* with *High*.
+
+This is expected: the income groups are cut-offs on a continuous scale, and countries close to
+a threshold have very similar agriculture. The accuracy of {accuracy:.1%} should be compared with
+the about 25% of random guessing among four classes.
+"""
+            )
+        report = pd.DataFrame(classification_report(y_test, y_pred, labels=CLASS_ORDER, output_dict=True)).T
+        st.markdown("**Precision, recall and F1-score per class (test set)**")
+        st.dataframe(report.loc[CLASS_ORDER, ["precision", "recall", "f1-score", "support"]].round(2), width="stretch")
+        st.caption(
+            "The middle groups are the hardest (lowest recall), because they overlap with the groups "
+            "on both sides - as already visible in the scatter and box plots of Tab 2."
+        )
 
 # =============================================================================
 # TAB 6 - Make a Prediction
