@@ -891,7 +891,7 @@ with tab6:
             st.markdown("#### Prediction")
             st.markdown(
                 f"<div style='padding:0.8rem 1rem;border-radius:0.5rem;background:{PALETTE[prediction]};"
-                f"color:white;font-size:1.4rem;font-weight:600;text-align:center'>{prediction} income</div>",
+                f"color:{'#1a1a1a' if prediction in ('Lower-middle', 'Upper-middle') else 'white'};font-size:1.4rem;font-weight:600;text-align:center'>{prediction} income</div>",
                 unsafe_allow_html=True,
             )
             st.write("")
