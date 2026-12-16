@@ -422,12 +422,146 @@ indicator in each income group.
 # =============================================================================
 with tab3:
     st.header("Data pre-processing")
-    # TODO: Missing values - count per column (before), chosen imputation method + reason,
-    #       result after imputation. Mention that in the model this is done inside the Pipeline.
-    # TODO: Correlation heatmap of NUMERIC_FEATURES + interpretation (redundant pairs?)
-    # TODO: Encoding of "region" - show before / after (e.g. pd.get_dummies on a few rows)
-    # TODO: Scale check - compare value ranges (describe / box plots) and write your decision:
-    #       does Random Forest need normalization? Why / why not?
+    st.info(
+        "**Data leakage note:** the techniques below are *demonstrated* on the whole dataset to "
+        "explain the data. For the model, imputation and encoding are steps of a scikit-learn "
+        "`Pipeline` that is fitted on the **training set only** and then applied unchanged to the "
+        "test set and to the input in Tab 6 (see Tab 5)."
+    )
+
+    # --- 1) Missing values -----------------------------------------------------
+    st.subheader("1 · Missing values: detection and median imputation")
+    missing = pd.DataFrame({
+        "missing values": df[FEATURES].isna().sum(),
+        "share": df[FEATURES].isna().mean().map("{:.1%}".format),
+    })
+    col_before, col_text = st.columns([1, 1])
+    with col_before:
+        st.markdown("**Before:** missing values per predictor")
+        st.dataframe(missing, width="stretch")
+    with col_text:
+        st.markdown(
+            f"""
+**Why it is needed:** {int(df[FEATURES].isna().any(axis=1).sum()):,} of {len(df):,} rows have at
+least one missing value - not every country reports every indicator every year. Dropping these
+rows would throw away {int(df[FEATURES].isna().any(axis=1).mean() * 100)}% of the data. Recent
+scikit-learn versions can let Random Forest handle gaps internally, but explicit imputation keeps
+the step transparent and fills gaps in the user's input in Tab 6 the same way.
+
+**Method - median:** the histograms in Tab 2 show that several indicators (fertilizer use,
+cereal yield, food production index) are **strongly right-skewed** with extreme values. The
+median is robust to these, while the mean would be pulled up by a few extreme countries.
+`region` has no missing values; any unseen category is ignored by the encoder.
+"""
+        )
+
+    demo_imputer = SimpleImputer(strategy="median")
+    imputed = pd.DataFrame(demo_imputer.fit_transform(df[NUMERIC_FEATURES]), columns=NUMERIC_FEATURES)
+    example_rows = df.index[df[NUMERIC_FEATURES].isna().any(axis=1)][:5]
+    col_b, col_a = st.columns(2)
+    with col_b:
+        st.markdown("**Before imputation** (rows with gaps)")
+        st.dataframe(df.loc[example_rows, ["country", "year"] + NUMERIC_FEATURES[:4]], width="stretch")
+    with col_a:
+        st.markdown("**After imputation** (gaps filled with the column median)")
+        st.dataframe(
+            pd.concat([df.loc[example_rows, ["country", "year"]], imputed.loc[example_rows, NUMERIC_FEATURES[:4]].round(1)], axis=1),
+            width="stretch",
+        )
+    st.caption(
+        "Effect on the summary statistics: the medians stay the same, the standard deviations shrink "
+        "slightly because filled values sit in the centre - "
+        + ", ".join(f"{LABELS[c].split(' (')[0]}: std {df[c].std():,.1f} → {imputed[c].std():,.1f}"
+                    for c in ["cereal_yield_kg_per_ha", "agri_employment_pct"])
+        + "."
+    )
+
+    st.divider()
+
+    # --- 2) Correlation analysis ----------------------------------------------
+    st.subheader("2 · Correlation analysis of the numeric predictors")
+    corr = df[NUMERIC_FEATURES].corr()
+    col_chart, col_text = st.columns([3, 2])
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 5.5))
+        short = [LABELS[c].split(" (")[0] for c in NUMERIC_FEATURES]
+        sns.heatmap(corr, annot=True, fmt=".2f", cmap="RdBu_r", vmin=-1, vmax=1,
+                    xticklabels=short, yticklabels=short, ax=ax, annot_kws={"size": 8})
+        ax.set_title("Pearson correlation between numeric predictors")
+        plt.setp(ax.get_xticklabels(), rotation=40, ha="right")
+        st.pyplot(fig)
+        plt.close(fig)
+    with col_text:
+        pairs = (corr.where(np.triu(np.ones(corr.shape, dtype=bool), k=1)).stack()
+                 .sort_values(key=abs, ascending=False).head(4))
+        st.markdown("**Strongest pairs**")
+        st.dataframe(
+            pd.DataFrame({"pair": [f"{LABELS[a].split(' (')[0]} ↔ {LABELS[b].split(' (')[0]}" for a, b in pairs.index],
+                          "r": pairs.values.round(2)}),
+            hide_index=True, width="stretch",
+        )
+        st.markdown(
+            """
+**Interpretation:** *agriculture's share of GDP*, *employment in agriculture* and *rural
+population* form a strongly related group (r ≈ 0.67-0.80): they all measure how agrarian an
+economy is. *Fertilizer use* and *cereal yield* are moderately related (more inputs → higher
+yields). Land-use variables are almost unrelated to the others.
+
+**Decision:** no pair is so strongly correlated (|r| > 0.9) that one variable is a pure copy of
+another, so all predictors are kept. Random Forest copes well with correlated inputs, but the
+redundancy matters when reading importances in Tab 4 - correlated variables share importance.
+"""
+        )
+
+    st.divider()
+
+    # --- 3) Encoding -----------------------------------------------------------
+    st.subheader("3 · One-hot encoding of the categorical variable `region`")
+    col_text, col_demo = st.columns([1, 2])
+    with col_text:
+        st.markdown(
+            f"""
+**Why it is needed:** `region` is text with {df['region'].nunique()} categories, but scikit-learn
+models need numbers. The regions have **no natural order**, so instead of numbering them
+(which would invent an order) each region becomes its own 0/1 column (**one-hot encoding**).
+
+In the model this is `OneHotEncoder(handle_unknown="ignore")`, fitted on the training set.
+"""
+        )
+    with col_demo:
+        demo = df.drop_duplicates("region").head(4)[["country", "region"]]
+        encoded = pd.get_dummies(demo["region"], prefix="region", dtype=int)
+        st.markdown("**Before**")
+        st.dataframe(demo, hide_index=True, width="stretch")
+        st.markdown("**After**")
+        st.dataframe(pd.concat([demo[["country"]], encoded], axis=1), hide_index=True, width="stretch")
+
+    st.divider()
+
+    # --- 4) Scale check --------------------------------------------------------
+    st.subheader("4 · Scale check: is normalization needed?")
+    ranges = df[NUMERIC_FEATURES].agg(["min", "median", "max"]).T
+    ranges["range (max - min)"] = ranges["max"] - ranges["min"]
+    col_table, col_text = st.columns([3, 2])
+    with col_table:
+        st.dataframe(ranges.round(1).rename(index=LABELS), width="stretch")
+    with col_text:
+        st.markdown(
+            f"""
+**Observation:** the scales differ enormously - percentages lie between 0 and 100, while
+cereal yield reaches {df['cereal_yield_kg_per_ha'].max():,.0f} kg/ha and fertilizer use
+{df['fertilizer_kg_per_ha'].max():,.0f} kg/ha.
+
+**Decision - no normalization:** the model in Tab 5 is a **Random Forest**. Each tree splits one
+variable at a time on a threshold ("is employment in agriculture > 30%?"); rescaling a variable
+moves the threshold but never changes the split, so the result is the same. Scaling would be
+**required for kNN**, which uses distances - there, yields in thousands would drown out all
+percentage variables.
+
+**Outliers:** the extreme values (e.g. Faroe Islands, United Arab Emirates) are real reported
+statistics, not errors, so they are kept; trees are robust to them.
+"""
+        )
 
 # =============================================================================
 # TAB 4 - Feature Importance (on the TRAINING set only)
