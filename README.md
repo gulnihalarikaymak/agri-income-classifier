@@ -57,12 +57,12 @@ The interface is available in **English** (default) and **Turkish** - use the *L
 
 | Tab | Content |
 |---|---|
-| **1 · Data Overview** | Problem and relevance, sources, rows / target / predictors, preview, data types, `describe()`, class distribution |
-| **2 · Visualization** | Scatter plot, histogram and box plot (variables selectable), each with an explanation |
-| **3 · Pre-processing** | Missing-value detection and median imputation, correlation heatmap, one-hot encoding of `region`, scale check |
-| **4 · Feature Importance** | Random Forest importance and Spearman correlation with the target (training set only), interpretation, top-k feature selection experiment |
-| **5 · Model** | Grouped train/test split, leakage-free pipeline, choice of Random Forest, accuracy and error rate, confusion matrix |
-| **6 · Prediction** | Input form for all predictors, predicted income group with class probabilities |
+| **1 · Data** (Data Overview) | Problem and relevance, sources, rows / target / predictors, preview, data types, `describe()`, class distribution |
+| **2 · Charts** (Visualization) | Scatter plot, histogram and box plot (variables selectable), each with an explanation |
+| **3 · Preparation** (Pre-processing) | Missing-value detection and median imputation, correlation heatmap, one-hot encoding of `region`, scale check |
+| **4 · Key factors** (Feature Importance) | Random Forest importance and Spearman correlation with the target (training set only), interpretation, top-k feature selection experiment |
+| **5 · Model** (Classification Model) | Grouped train/test split, leakage-free pipeline, choice of Random Forest, accuracy and error rate, confusion matrix |
+| **6 · Try it** (Prediction) | Input form for all predictors, predicted income group with class probabilities |
 
 **Model:** `Pipeline(ColumnTransformer[SimpleImputer(median) for numeric, OneHotEncoder for region] → RandomForestClassifier(n_estimators=200, random_state=42))`.
 
