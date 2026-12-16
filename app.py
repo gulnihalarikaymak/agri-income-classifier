@@ -568,11 +568,155 @@ statistics, not errors, so they are kept; trees are robust to them.
 # =============================================================================
 with tab4:
     st.header("Feature importance & selection")
-    # TODO: Random Forest feature_importances_ from the trained pipeline
-    #       (feature names: model.named_steps[...].get_feature_names_out())
-    # TODO: sorted table + bar chart
-    # TODO: interpretation - most / least important, does it match the Tab 2 charts?
-    # Optional: second technique (e.g. correlation or RFE) and compare
+    st.markdown(
+        """
+Two techniques from class are used, both computed on the **training set only**:
+
+1. **Random Forest feature importance** (`feature_importances_` of the trained model, `random_state=42`) -
+   suitable because it handles our mix of numeric and one-hot encoded categorical variables and
+   captures non-linear effects.
+2. **Correlation coefficient analysis** - Spearman correlation of each numeric predictor with the
+   income group coded as an ordered number (Low = 0 … High = 3). Spearman is used because the
+   target is ordinal and several predictors are skewed.
+"""
+    )
+
+    # --- 1) Random Forest importance ------------------------------------------
+    st.subheader("1 · Random Forest feature importance")
+    rf = model.named_steps["classifier"]
+    raw_names = model.named_steps["preprocessor"].get_feature_names_out()
+    importances = pd.Series(rf.feature_importances_, index=raw_names)
+    # The one-hot columns of region are summed into one value, so every original variable gets one score
+    grouped = importances.groupby(lambda n: "region" if n.startswith("cat__") else n.replace("num__", "")).sum()
+    grouped = grouped.sort_values(ascending=False)
+
+    col_chart, col_table = st.columns([2, 1])
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.barh([LABELS[c] for c in grouped.index][::-1], grouped.values[::-1], color="#4575b4")
+        ax.set_title("Random Forest importance (training set)")
+        ax.set_xlabel("Mean decrease in impurity (sums to 1)")
+        st.pyplot(fig)
+        plt.close(fig)
+    with col_table:
+        imp_table = pd.DataFrame({"variable": [LABELS[c] for c in grouped.index],
+                                  "importance": grouped.values.round(3)})
+        imp_table.index = range(1, len(imp_table) + 1)
+        st.dataframe(imp_table, width="stretch")
+    with st.expander("Importance of each region column"):
+        st.dataframe(
+            importances[importances.index.str.startswith("cat__")]
+            .rename(lambda n: n.replace("cat__region_", "")).sort_values(ascending=False).round(3)
+            .rename("importance"),
+            width="stretch",
+        )
+
+    # --- 2) Correlation with the target ---------------------------------------
+    st.subheader("2 · Correlation of each numeric predictor with the income group")
+    train_target_code = y_train.map({c: i for i, c in enumerate(CLASS_ORDER)})
+    spearman = X_train[NUMERIC_FEATURES].corrwith(train_target_code, method="spearman")
+    spearman = spearman.reindex(spearman.abs().sort_values(ascending=False).index)
+
+    col_chart, col_table = st.columns([2, 1])
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.barh([LABELS[c] for c in spearman.index][::-1], spearman.values[::-1],
+                color=["#4575b4" if v > 0 else "#d7301f" for v in spearman.values[::-1]])
+        ax.axvline(0, color="black", linewidth=0.8)
+        ax.set_xlim(-1, 1)
+        ax.set_title("Spearman correlation with income group (training set)")
+        ax.set_xlabel("ρ  (negative = lower in richer countries)")
+        st.pyplot(fig)
+        plt.close(fig)
+    with col_table:
+        corr_table = pd.DataFrame({"variable": [LABELS[c] for c in spearman.index],
+                                   "Spearman ρ": spearman.values.round(2)})
+        corr_table.index = range(1, len(corr_table) + 1)
+        st.dataframe(corr_table, width="stretch")
+
+    # --- Interpretation ---------------------------------------------------------
+    st.subheader("Interpretation")
+    top3 = [LABELS[c] for c in grouped.index[:3]]
+    st.markdown(
+        f"""
+- **Most important:** {top3[0]}, {top3[1]} and {top3[2]}. Together they account for
+  {grouped.iloc[:3].sum():.0%} of the total importance. This matches the box plots in Tab 2: these
+  indicators drop sharply from *Low* to *High* income, and they also have the strongest (negative)
+  correlations with the income group. It makes sense - the share of people and output in
+  farming is the classic measure of how far a country's structural transformation has gone.
+- **Region** ranks #{list(grouped.index).index("region") + 1} (sum of its one-hot columns), mainly
+  through *Sub-Saharan Africa*, where most low-income country-years are (Tab 1 data).
+- **Inputs and productivity** (fertilizer use, cereal yield) follow: they rise with income
+  (positive ρ ≈ 0.65), but are noisier because of a few extreme small economies.
+- **Least important:** land-use variables and the food production index. Arable and agricultural
+  land mostly reflect geography, and the food production index measures change relative to
+  2014-2016 rather than the level of development - consistent with their weak correlations.
+- **Comparing the two techniques:** both rank the same three "agrarian economy" variables at the
+  top and the land-use variables at the bottom. Differences in the middle are expected: the three
+  top variables are strongly correlated with each other (Tab 3), so the forest **shares** importance
+  between them, while correlation looks at each variable alone.
+"""
+    )
+
+    # --- Optional: feature selection -------------------------------------------
+    st.subheader("Feature selection: do we need all predictors?")
+
+    @st.cache_data
+    def top_k_accuracies(ranking: tuple, _X_train, _y_train, _X_test, _y_test) -> pd.DataFrame:
+        rows = []
+        for k in range(1, len(ranking) + 1):
+            cols = list(ranking[:k])
+            num = [c for c in cols if c in NUMERIC_FEATURES]
+            cat = [c for c in cols if c in CATEGORICAL_FEATURES]
+            steps = []
+            if num:
+                steps.append(("num", SimpleImputer(strategy="median"), num))
+            if cat:
+                steps.append(("cat", OneHotEncoder(handle_unknown="ignore"), cat))
+            pipe = Pipeline([
+                ("preprocessor", ColumnTransformer(steps)),
+                ("classifier", RandomForestClassifier(n_estimators=200, random_state=RANDOM_STATE)),
+            ])
+            pipe.fit(_X_train[cols], _y_train)
+            rows.append({"k (top features)": k, "added feature": LABELS[cols[-1]],
+                         "test accuracy": accuracy_score(_y_test, pipe.predict(_X_test[cols]))})
+        return pd.DataFrame(rows)
+
+    topk = top_k_accuracies(tuple(grouped.index), X_train, y_train, X_test, y_test)
+    col_chart, col_text = st.columns([2, 1])
+    with col_chart:
+        fig, ax = plt.subplots(figsize=(7, 3.5))
+        ax.plot(topk["k (top features)"], topk["test accuracy"], marker="o", color="#4575b4")
+        ax.axhline(accuracy, color="#d7301f", linestyle="--", label=f"all features: {accuracy:.1%}")
+        ax.set_title("Test accuracy with the top-k features (ranking from Random Forest)")
+        ax.set_xlabel("Number of top-ranked features used")
+        ax.set_ylabel("Test accuracy")
+        ax.legend()
+        st.pyplot(fig)
+        plt.close(fig)
+        st.dataframe(topk.assign(**{"test accuracy": topk["test accuracy"].map("{:.1%}".format)}),
+                     hide_index=True, width="stretch")
+    with col_text:
+        best = topk.loc[topk["test accuracy"].idxmax()]
+        last = topk.iloc[-1]
+        st.markdown(
+            f"""
+**Result:** one feature alone reaches {topk.loc[0, 'test accuracy']:.1%}; with the top 3 it is
+already {topk.loc[2, 'test accuracy']:.1%}, close to the {accuracy:.1%} of the full model. The
+highest value ({best['test accuracy']:.1%}) is reached with k = {int(best['k (top features)'])};
+after that the extra, weaker variables do not help.
+
+**How big are these differences?** k = {int(last['k (top features)'])} uses exactly the same
+features as the full model, only in another column order, yet gives {last['test accuracy']:.1%}
+instead of {accuracy:.1%}. Differences of 1-2 percentage points are therefore mostly **random
+variation** in how the trees are built.
+
+**Decision:** the final model **keeps all predictors**. Picking *k* by looking at the test
+accuracy would itself use test information (a form of leakage), and the gain is within the noise.
+The experiment mainly confirms the ranking: a few "agrarian economy" indicators carry most of
+the signal.
+"""
+        )
 
 # =============================================================================
 # TAB 5 - Classification Model
