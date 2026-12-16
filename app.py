@@ -83,17 +83,35 @@ WDI_CODES = {
 # the Turkish names are only shown as an explanation.
 CLASS_TR = {"Low": "Düşük", "Lower-middle": "Alt-orta", "Upper-middle": "Üst-orta", "High": "Yüksek"}
 
+st.set_page_config(page_title="Farming & Development", layout="wide")
+
 # --- Colours: from soil (poor) to ripe crop (rich) - same values as .streamlit/config.toml ---
-SOIL_TEXT = "#2B2419"
-MUTED_TEXT = "#6B6455"
-FIELD_BG = "#F7F8F3"
-BORDER = "#D5DACB"
-FOREST = "#2F5D3A"
-BARK = "#7A4E2D"
-PALETTE = dict(zip(CLASS_ORDER, [BARK, "#C9A66B", "#93B86E", FOREST]))
+# The page has a light and a dark theme. Charts are images, so they are drawn in the colours of
+# the theme the visitor currently sees (st.context.theme; "light" until the browser has reported it).
+THEMES = {
+    "light": {
+        "text": "#2B2419", "muted": "#6B6455", "bg": "#F7F8F3", "border": "#D5DACB",
+        "classes": ["#7A4E2D", "#C9A66B", "#93B86E", "#2F5D3A"],
+        "on_classes": ["#FFFFFF", "#2B2419", "#2B2419", "#FFFFFF"],
+    },
+    "dark": {
+        "text": "#E8E4D6", "muted": "#A9A493", "bg": "#191D16", "border": "#3A4234",
+        "classes": ["#B07A4F", "#D9B77E", "#A5C97F", "#5E9A5F"],
+        "on_classes": ["#191D16"] * 4,
+    },
+}
+THEME = THEMES["dark" if st.context.theme.type == "dark" else "light"]
+
+SOIL_TEXT = THEME["text"]
+MUTED_TEXT = THEME["muted"]
+FIELD_BG = THEME["bg"]
+BORDER = THEME["border"]
+BARK, _, CROP, FOREST = THEME["classes"]   # brown = low income ... green = high income
+PALETTE = dict(zip(CLASS_ORDER, THEME["classes"]))
 # Text colour that stays readable on each class colour
-ON_CLASS = {"Low": "#FFFFFF", "Lower-middle": SOIL_TEXT, "Upper-middle": SOIL_TEXT, "High": "#FFFFFF"}
-GREENS = sns.light_palette(FOREST, as_cmap=True)
+ON_CLASS = dict(zip(CLASS_ORDER, THEME["on_classes"]))
+GREENS = sns.blend_palette([FIELD_BG, FOREST], as_cmap=True)              # confusion matrix
+BROWN_GREEN = sns.blend_palette([BARK, FIELD_BG, FOREST], as_cmap=True)  # correlation (-1 ... +1)
 
 # One quiet style for every Matplotlib chart, matching the page
 plt.rcParams.update({
@@ -119,8 +137,6 @@ plt.rcParams.update({
     "font.family": "sans-serif",
 })
 
-st.set_page_config(page_title="Farming & Development", layout="wide")
-
 # Small CSS additions: only for the introduction strip
 st.markdown(
     """
@@ -130,7 +146,7 @@ st.markdown(
 .field {padding: 0.9rem 1rem 0.8rem 1rem; border-radius: 0.4rem;}
 .field .share {font-family: "Bitter", serif; font-size: 2.1rem; font-weight: 700; line-height: 1.1;}
 .field .group {font-size: 0.9rem; margin-top: 0.2rem;}
-.fields-note {color: #6B6455; font-size: 0.85rem; margin-bottom: 1.2rem;}
+.fields-note {opacity: 0.75; font-size: 0.85rem; margin-bottom: 1.2rem;}
 </style>
 """,
     unsafe_allow_html=True,
@@ -513,7 +529,7 @@ yerde - genellikle iki orta grupta - model en çok zorlanacak.
     shown = values[values <= values.quantile(0.99)] if clip else values
     with col_chart:
         fig, ax = plt.subplots(figsize=(7, 3.8))
-        ax.hist(shown, bins=40, color="#93B86E", edgecolor=FIELD_BG)
+        ax.hist(shown, bins=40, color=CROP, edgecolor=FIELD_BG)
         ax.axvline(values.median(), color=FOREST, linestyle="-", linewidth=1.5,
                    label=f"{t('median', 'medyan')} {num(values.median())}")
         ax.axvline(values.mean(), color=BARK, linestyle="--", linewidth=1.5,
@@ -686,7 +702,7 @@ histograma bakınız) ve medyan, ortalamanın aksine, birkaç uç ülke tarafın
     with col_chart:
         fig, ax = plt.subplots(figsize=(7, 5.3))
         short = [lab_short(c) for c in NUMERIC_FEATURES]
-        sns.heatmap(corr, annot=True, fmt=".2f", cmap="BrBG", vmin=-1, vmax=1, linewidths=1, linecolor=FIELD_BG,
+        sns.heatmap(corr, annot=True, fmt=".2f", cmap=BROWN_GREEN, vmin=-1, vmax=1, linewidths=1, linecolor=FIELD_BG,
                     xticklabels=short, yticklabels=short, ax=ax, annot_kws={"size": 8},
                     cbar_kws={"shrink": 0.7})
         ax.set_title(t("Pearson correlation between the numeric indicators",
@@ -808,7 +824,7 @@ with tab4:
     with col_rf:
         st.subheader(t("Random Forest importance", "Random Forest önemi"))
         fig, ax = plt.subplots(figsize=(6, 4))
-        colors = [FOREST if i < 3 else "#93B86E" for i in range(len(grouped))][::-1]
+        colors = [FOREST if i < 3 else CROP for i in range(len(grouped))][::-1]
         ax.barh([lab_short(c) for c in grouped.index][::-1], grouped.values[::-1], color=colors)
         ax.set_title(t("Share of the model's decisions", "Modelin kararlarındaki payı"))
         ax.set_xlabel(t("Mean decrease in impurity (sums to 1)", "Ortalama safsızlık azalması (toplamı 1)"))

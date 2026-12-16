@@ -53,7 +53,7 @@ The raw downloads are kept in `data/raw/`. `prepare_data.py` merges them into `d
 
 ## 3. What the app does
 
-The interface is available in **English** (default) and **Turkish** - use the *Language / Dil* switch at the top of the sidebar.
+The interface is available in **English** (default) and **Turkish** - use the *Language / Dil* switch at the top of the sidebar. It has a light and a dark theme: it follows the system setting and can be changed in the ⋮ menu (top right).
 
 | Tab | Content |
 |---|---|

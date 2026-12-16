@@ -1,21 +1,36 @@
 # Visual theme: colours of a field - soil brown to ripe-crop green.
-[theme]
-base = "light"
-primaryColor = "#2F5D3A"            # forest green - buttons, active tab, links
-backgroundColor = "#F7F8F3"         # field white (slightly green, not cream)
-secondaryBackgroundColor = "#E8ECDF" # sage - sidebar, inputs, boxes
-textColor = "#2B2419"               # soil - all text
-linkColor = "#2F5D3A"
-borderColor = "#D5DACB"
-showSidebarBorder = true
+# Light and dark versions; the app follows the visitor's system setting
+# and can be switched in the menu (top right).
+# The same colours are used for the charts in app.py (THEMES).
 
+[theme]
 font = "Public Sans:https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap, sans-serif"
 headingFont = "Bitter:https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&display=swap, serif"
-headingFontWeights = [700, 600, 600, 600, 600, 600]
 baseRadius = "0.4rem"
+showSidebarBorder = true
 
+[theme.light]
+primaryColor = "#2F5D3A"             # forest green - buttons, active tab, links
+backgroundColor = "#F7F8F3"          # field white (slightly green, not cream)
+secondaryBackgroundColor = "#E8ECDF" # sage - sidebar, inputs, boxes
+textColor = "#2B2419"                # soil - all text
+linkColor = "#2F5D3A"
+borderColor = "#D5DACB"
 greenColor = "#2F5D3A"
 orangeColor = "#7A4E2D"
 blueColor = "#4D6B57"
-
+headingFontWeights = [700, 600, 600, 600, 600, 600]
 chartCategoricalColors = ["#7A4E2D", "#C9A66B", "#93B86E", "#2F5D3A"]
+
+[theme.dark]
+primaryColor = "#9CC57F"             # young leaf - readable on the dark field
+backgroundColor = "#191D16"          # field at night (dark green-brown)
+secondaryBackgroundColor = "#242A20" # dark moss - sidebar, inputs, boxes
+textColor = "#E8E4D6"                # straw - all text
+linkColor = "#9CC57F"
+borderColor = "#3A4234"
+greenColor = "#9CC57F"
+orangeColor = "#C9935F"
+blueColor = "#8FB0A0"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#B07A4F", "#D9B77E", "#A5C97F", "#5E9A5F"]
