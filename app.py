@@ -837,10 +837,88 @@ the about 25% of random guessing among four classes.
 # =============================================================================
 with tab6:
     st.header("Make a prediction")
-    # TODO: st.form with one input per feature:
-    #       st.number_input / st.slider for NUMERIC_FEATURES (sensible min/max from df)
-    #       st.selectbox for "region"
-    # TODO: on submit -> build a one-row DataFrame with the FEATURES columns
-    #       -> model.predict(...) and model.predict_proba(...)
-    #       (the same Pipeline applies the same pre-processing automatically)
-    # TODO: show predicted class clearly + class probabilities, accuracy / error next to it
+    st.markdown(
+        "Enter the agricultural indicators of a country (real or hypothetical) and the model predicts "
+        "its income group. You can start from typical values or load a real country-year from the data. "
+        "Leave a field **empty** if the value is unknown - the pipeline then fills it with the "
+        "**training-set median**, exactly as during training."
+    )
+
+    # Starting point for the form
+    latest = df.sort_values("year").groupby("country").tail(1).sort_values("country")
+    options = ["Typical values (training-set medians)"] + [f"{r.country} ({r.year})" for r in latest.itertuples()]
+    start = st.selectbox("Start from", options, key="pred_start")
+    if start == options[0]:
+        start_row = None
+        defaults = X_train[NUMERIC_FEATURES].median().to_dict()
+        default_region = X_train["region"].mode()[0]
+    else:
+        start_row = latest.iloc[options.index(start) - 1]
+        defaults = {c: (None if pd.isna(start_row[c]) else float(start_row[c])) for c in NUMERIC_FEATURES}
+        default_region = start_row["region"]
+
+    col_form, col_result = st.columns([3, 2])
+    with col_form:
+        with st.form("prediction_form"):
+            regions = sorted(df["region"].unique())
+            region = st.selectbox(LABELS["region"], regions, index=regions.index(default_region),
+                                  key=f"in_region_{start}")
+            inputs = {"region": region}
+            c1, c2 = st.columns(2)
+            for i, col in enumerate(NUMERIC_FEATURES):
+                upper = 100.0 if col.endswith("_pct") or col.endswith("_pct_gdp") else float(np.ceil(df[col].max() * 1.5))
+                with (c1 if i % 2 == 0 else c2):
+                    inputs[col] = st.number_input(
+                        LABELS[col], min_value=0.0, max_value=upper,
+                        value=None if defaults[col] is None else round(min(defaults[col], upper), 2),
+                        placeholder="unknown → training median", key=f"in_{col}_{start}",
+                    )
+            submitted = st.form_submit_button("Predict income group", type="primary")
+
+    with col_result:
+        st.markdown("#### Model reliability")
+        m1, m2 = st.columns(2)
+        m1.metric("Test accuracy", f"{accuracy:.1%}")
+        m2.metric("Error rate", f"{error_rate:.1%}")
+        st.caption("Errors are almost always between neighbouring income groups (see Tab 5).")
+
+        if submitted:
+            # One-row DataFrame with exactly the training columns -> same Pipeline, same pre-processing
+            user_X = pd.DataFrame([inputs])[FEATURES].astype({c: float for c in NUMERIC_FEATURES})
+            prediction = model.predict(user_X)[0]
+            proba = pd.Series(model.predict_proba(user_X)[0], index=model.classes_).reindex(CLASS_ORDER)
+
+            st.markdown("#### Prediction")
+            st.markdown(
+                f"<div style='padding:0.8rem 1rem;border-radius:0.5rem;background:{PALETTE[prediction]};"
+                f"color:white;font-size:1.4rem;font-weight:600;text-align:center'>{prediction} income</div>",
+                unsafe_allow_html=True,
+            )
+            st.write("")
+
+            fig, ax = plt.subplots(figsize=(5, 2.8))
+            ax.barh(proba.index[::-1], proba.values[::-1], color=[PALETTE[c] for c in proba.index[::-1]])
+            for i, v in enumerate(proba.values[::-1]):
+                ax.text(v + 0.01, i, f"{v:.0%}", va="center")
+            ax.set_xlim(0, 1.1)
+            ax.set_title("Class probabilities (share of trees voting)")
+            ax.set_xlabel("Probability")
+            st.pyplot(fig)
+            plt.close(fig)
+
+            unknown = [LABELS[c] for c in NUMERIC_FEATURES if inputs[c] is None]
+            if unknown:
+                st.caption("Filled with the training median: " + "; ".join(unknown))
+            if proba.max() < 0.5:
+                st.warning("The model is uncertain (no class above 50%) - the country is probably close to an income threshold.")
+
+            if start_row is not None:
+                in_training = start_row["iso3"] in set(df.loc[X_train.index, "iso3"])
+                st.markdown(f"**Actual income group of {start}:** {start_row[TARGET]}")
+                st.caption("(refers to the original values of this country - if you changed inputs, the prediction is for your edited values)")
+                if in_training:
+                    st.caption("Note: this country was in the training set, so this is not an independent test.")
+                else:
+                    st.caption("This country is in the test set - the model never saw it during training.")
+        else:
+            st.info("Fill in the form and click **Predict income group**.")
