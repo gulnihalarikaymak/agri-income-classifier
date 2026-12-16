@@ -61,11 +61,16 @@ def load_data(path: str) -> pd.DataFrame:
 # -----------------------------------------------------------------------------
 @st.cache_data
 def split_data(df: pd.DataFrame):
-    # TODO: Use GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=RANDOM_STATE)
-    #       with groups=df["iso3"], so that a country is either fully in train or fully in test.
-    #       Return X_train, X_test, y_train, y_test (X = df[FEATURES], y = df[TARGET]).
-    #       Explain in the app WHY a normal random split would leak information here.
-    raise NotImplementedError
+    X = df[FEATURES]          # predictors only (no country / iso3 / year)
+    y = df[TARGET]
+
+    # Split by COUNTRY: all years of a country go either to train or to test,
+    # otherwise near-identical neighbouring years would leak into the test set.
+    # test_size=0.2 -> 20% of the countries (not rows) form the test set.
+    gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=RANDOM_STATE)
+    train_idx, test_idx = next(gss.split(X, y, groups=df["iso3"]))
+
+    return X.iloc[train_idx], X.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
 
 
 # -----------------------------------------------------------------------------
@@ -73,28 +78,35 @@ def split_data(df: pd.DataFrame):
 # -----------------------------------------------------------------------------
 @st.cache_resource
 def train_model(X_train: pd.DataFrame, y_train: pd.Series) -> Pipeline:
-    # TODO: Build a Pipeline so that EVERYTHING is fitted on the training set only:
-    #   - numeric columns:     SimpleImputer(strategy=...)      -> which strategy and why?
-    #   - categorical columns: SimpleImputer + OneHotEncoder(handle_unknown="ignore")
-    #   - combine both with ColumnTransformer
-    #   - classifier: RandomForestClassifier(random_state=RANDOM_STATE, ...)
-    #   Decide (Tab 3 scale check) whether a scaler is needed for Random Forest.
-    #   Fit the pipeline on X_train, y_train and return it.
-    raise NotImplementedError
+    # Every step is fitted on the TRAINING set only (no data leakage):
+    #   - numeric: missing values -> median (robust to the skewed, outlier-heavy indicators)
+    #   - region:  one-hot encoding; unseen categories are ignored instead of raising an error
+    #   - no scaler: Random Forest splits on thresholds, so it is not sensitive to scale
+    preprocessor = ColumnTransformer([
+        ("num", SimpleImputer(strategy="median"), NUMERIC_FEATURES),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL_FEATURES),
+    ])
+
+    model = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", RandomForestClassifier(n_estimators=200, random_state=RANDOM_STATE)),
+    ])
+
+    model.fit(X_train, y_train)
+    return model
 
 
 # -----------------------------------------------------------------------------
-# Load data and (once the TODOs above are done) train the model
+# Load data, split it and train the model
 # -----------------------------------------------------------------------------
 df = load_data(DATA_PATH)
 
-model, accuracy = None, None
-try:
-    X_train, X_test, y_train, y_test = split_data(df)
-    model = train_model(X_train, y_train)
-    # TODO: predict on X_test and compute accuracy with accuracy_score
-except NotImplementedError:
-    pass  # remove this try/except once split_data and train_model are written
+X_train, X_test, y_train, y_test = split_data(df)
+model = train_model(X_train, y_train)
+
+y_pred = model.predict(X_test)  # test set is imputed with the TRAINING medians
+accuracy = accuracy_score(y_test, y_pred)
+error_rate = 1 - accuracy
 
 
 # -----------------------------------------------------------------------------
@@ -102,11 +114,9 @@ except NotImplementedError:
 # -----------------------------------------------------------------------------
 with st.sidebar:
     st.header("Model performance")
-    if accuracy is None:
-        st.info("Model not trained yet.")
-    else:
-        # TODO: show accuracy and error rate (1 - accuracy), e.g. with st.metric
-        pass
+    st.metric("Test accuracy", f"{accuracy:.1%}")
+    st.metric("Error rate", f"{error_rate:.1%}")
+    st.caption("Random Forest · test set = 20% of countries, unseen during training")
 
 
 # -----------------------------------------------------------------------------
