@@ -53,6 +53,8 @@ The raw downloads are kept in `data/raw/`. `prepare_data.py` merges them into `d
 
 ## 3. What the app does
 
+The interface is available in **English** (default) and **Turkish** - use the *Language / Dil* switch at the top of the sidebar.
+
 | Tab | Content |
 |---|---|
 | **1 · Data Overview** | Problem and relevance, sources, rows / target / predictors, preview, data types, `describe()`, class distribution |
@@ -122,6 +124,7 @@ I used **Claude (Anthropic)** as an AI assistant in this project, in the followi
 - **Topic and dataset:** discussing possible topics; I chose the topic (agriculture and development level) and the World Bank as the data source.
 - **Data preparation:** downloading the World Bank data and writing `prepare_data.py`, which merges the indicators and the income groups.
 - **Application code:** writing the skeleton of `app.py`, the train/test split and model pipeline, and the content of all six tabs (charts, tables and the explanation texts).
+- **Turkish version:** adding the English / Turkish language switch and translating the interface texts.
 - **README:** drafting this README.
 
 **How I checked the output:**
