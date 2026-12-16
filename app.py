@@ -379,9 +379,10 @@ belirlendiği için hiçbir gelir değişkeni tahmin değişkeni olarak kullanı
     c1.metric(t("Rows", "Satır"), num(df.shape[0], 0))
     c2.metric(t("Columns", "Sütun"), df.shape[1])
     c3.metric(t("Countries", "Ülke"), df["iso3"].nunique())
-    st.dataframe(df.head(20), width="stretch")
-    st.caption(t("Empty cells (None) are missing values. They are filled in step 3.",
-                 "Boş hücreler (None) eksik değerlerdir. 3. adımda doldurulurlar."))
+    # A fixed random sample: the file is sorted by country, so head() would show only Afghanistan
+    st.dataframe(df.sample(20, random_state=RANDOM_STATE).sort_values(["country", "year"]), width="stretch")
+    st.caption(t("20 random rows from the dataset. Empty cells (None) are missing values; they are filled in step 3.",
+                 "Veri setinden rastgele 20 satır. Boş hücreler (None) eksik değerlerdir; 3. adımda doldurulurlar."))
 
     col_types, col_desc = st.columns([1, 3])
     with col_types:
