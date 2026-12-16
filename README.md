@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Student** | `<Name Surname>` |
-| **Student number** | `<Student number>` |
+| **Student** | Gül Nihal Arıkaymak |
+| **Student number** | 0515230031 |
 | **Live app** | https://agri-income-classifier.streamlit.app |
 | **Repository** | https://github.com/gulnihalarikaymak/agri-income-classifier |
 
@@ -117,8 +117,6 @@ data/raw/            Raw World Bank downloads (WDI indicators, country metadata,
 
 ## 7. AI Use Statement
 
-> ⚠️ *Draft - check every sentence and change it so that it describes exactly what you did.*
-
 I used **Claude (Anthropic)** as an AI assistant in this project, in the following parts:
 
 - **Topic and dataset:** discussing possible topics; I chose the topic (agriculture and development level) and the World Bank as the data source.
@@ -131,6 +129,6 @@ I used **Claude (Anthropic)** as an AI assistant in this project, in the followi
 - I verified that no country appears in both the training and the test set, and that all pre-processing steps are fitted on the training set only.
 - I compared the explanation texts in the app with the actual numbers shown in the tables and charts; several statements were corrected during this check.
 - I ran the app locally and on Streamlit Community Cloud and tested every tab, including the prediction form with different inputs.
-- I read the code and can explain each step (`<adapt this sentence to your own situation>`).
+- I went through the code of each tab to understand what it does.
 
 The accuracy and error rate reported above are the real results of the model; the data and the test set were not changed to improve them.
