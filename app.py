@@ -149,7 +149,7 @@ st.markdown(
 .fields-note {opacity: 0.75; font-size: 0.85rem; margin-bottom: 1.2rem;}
 
 /* Sidebar */
-.sb-title {font-family: "Bitter", serif; font-size: 1.35rem; font-weight: 700; line-height: 1.2;}
+.sb-title {margin-top: 0.6rem; font-family: "Bitter", serif; font-size: 1.35rem; font-weight: 700; line-height: 1.2;}
 .sb-sub {font-size: 0.85rem; opacity: 0.75; margin: 0.25rem 0 0.4rem 0;}
 .sb-label {font-size: 0.85rem; opacity: 0.75;}
 .sb-acc {font-family: "Bitter", serif; font-size: 2.6rem; font-weight: 700; line-height: 1.05;}
@@ -172,8 +172,8 @@ st.markdown(
 # Language: the selector is the first element of the sidebar
 # -----------------------------------------------------------------------------
 with st.sidebar:
-    # The title comes before the selector, so it reads the language chosen in the previous run
-    _tr = st.session_state.get("lang") == "TR"
+    lang = st.radio("Language / Dil", ["EN", "TR"], horizontal=True, key="lang")
+    _tr = lang == "TR"
     st.markdown(
         "<div class='sb-title'>" + ("Tarım ve Kalkınma" if _tr else "Farming & Development") + "</div>"
         "<div class='sb-sub'>" + ("Tarım göstergelerinden Dünya Bankası gelir grubu tahmini" if _tr
@@ -185,8 +185,6 @@ with st.sidebar:
         "</dl>",
         unsafe_allow_html=True,
     )
-    st.divider()
-    lang = st.radio("Language / Dil", ["EN", "TR"], horizontal=True, key="lang")
 
 
 def t(en: str, tr: str) -> str:
