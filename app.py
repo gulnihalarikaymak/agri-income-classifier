@@ -158,7 +158,7 @@ st.markdown(
 .sb-key div {height: 0.7rem; border-radius: 0.2rem;}
 .sb-key-labels {display: flex; justify-content: space-between; font-size: 0.8rem;
                 opacity: 0.8; margin-top: 0.25rem;}
-.sb-author {font-size: 0.85rem; line-height: 1.5;}
+.sb-author {font-size: 0.85rem; line-height: 1.5; margin-top: 0.6rem;}
 </style>
 """,
     unsafe_allow_html=True,
@@ -173,9 +173,14 @@ with st.sidebar:
     st.markdown(
         "<div class='sb-title'>" + ("Tarım ve Kalkınma" if _tr else "Farming & Development") + "</div>"
         "<div class='sb-sub'>" + ("Tarım göstergelerinden Dünya Bankası gelir grubu tahmini" if _tr
-                                  else "Predicting World Bank income groups from agriculture") + "</div>",
+                                  else "Predicting World Bank income groups from agriculture") + "</div>"
+        "<div class='sb-author'>" + ("Hazırlayan" if _tr else "Prepared by") + " <b>Gül Nihal Arıkaymak</b><br>"
+        + ("Öğrenci numarası" if _tr else "Student number") + " 0515230031<br>"
+        "<span style='opacity:0.75'>" + ("Dönem projesi" if _tr else "Term project")
+        + ", Programming for Data Science</span></div>",
         unsafe_allow_html=True,
     )
+    st.divider()
     lang = st.radio("Language / Dil", ["EN", "TR"], horizontal=True, key="lang")
 
 
@@ -303,13 +308,6 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    st.divider()
-    st.markdown(
-        f"<div class='sb-author'>{t('Prepared by', 'Hazırlayan')} <b>Gül Nihal Arıkaymak</b><br>"
-        f"{t('Student number', 'Öğrenci numarası')} 0515230031<br>"
-        f"<span style='opacity:0.75'>{t('Term project, Programming for Data Science', 'Dönem projesi, Programming for Data Science')}</span></div>",
-        unsafe_allow_html=True,
-    )
 
 
 # -----------------------------------------------------------------------------
