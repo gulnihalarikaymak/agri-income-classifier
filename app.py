@@ -7,7 +7,6 @@
 #  Colours and fonts are set in .streamlit/config.toml.
 # =============================================================================
 
-import matplotlib.colors as mpl_colors
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -111,8 +110,6 @@ BARK, _, CROP, FOREST = THEME["classes"]   # brown = low income ... green = high
 PALETTE = dict(zip(CLASS_ORDER, THEME["classes"]))
 # Text colour that stays readable on each class colour
 ON_CLASS = dict(zip(CLASS_ORDER, THEME["on_classes"]))
-# Soft green background for the author box in the sidebar
-AUTHOR_TINT = "rgba({}, {}, {}, 0.14)".format(*(int(v * 255) for v in mpl_colors.to_rgb(FOREST)))
 GREENS = sns.blend_palette([FIELD_BG, FOREST], as_cmap=True)              # confusion matrix
 BROWN_GREEN = sns.blend_palette([BARK, FIELD_BG, FOREST], as_cmap=True)  # correlation (-1 ... +1)
 
@@ -161,9 +158,11 @@ st.markdown(
 .sb-key div {height: 0.7rem; border-radius: 0.2rem;}
 .sb-key-labels {display: flex; justify-content: space-between; font-size: 0.8rem;
                 opacity: 0.8; margin-top: 0.25rem;}
-.sb-author {font-size: 0.95rem; line-height: 1.5; margin-top: 0.8rem; padding: 0.7rem 0.85rem;
-             border-radius: 0.4rem; border-left: 4px solid var(--sb-accent); background: var(--sb-tint);}
-.sb-author .name {font-family: "Bitter", serif; font-size: 1.1rem; font-weight: 700; display: block;}
+.sb-author {display: grid; grid-template-columns: auto 1fr; column-gap: 0.9rem; row-gap: 0.2rem;
+             align-items: baseline; margin-top: 0.9rem; font-size: 0.92rem;}
+.sb-author dt {font-size: 0.78rem; opacity: 0.65;}
+.sb-author dd {margin: 0;}
+.sb-author .name {font-weight: 600;}
 </style>
 """,
     unsafe_allow_html=True,
@@ -179,12 +178,11 @@ with st.sidebar:
         "<div class='sb-title'>" + ("Tarım ve Kalkınma" if _tr else "Farming & Development") + "</div>"
         "<div class='sb-sub'>" + ("Tarım göstergelerinden Dünya Bankası gelir grubu tahmini" if _tr
                                   else "Predicting World Bank income groups from agriculture") + "</div>"
-        f"<div class='sb-author' style='--sb-accent:{FOREST};--sb-tint:{AUTHOR_TINT}'>"
-        + ("Hazırlayan" if _tr else "Prepared by")
-        + "<span class='name'>Gül Nihal Arıkaymak</span>"
-        + ("Öğrenci numarası" if _tr else "Student number") + " 0515230031<br>"
-        "<span style='opacity:0.75'>" + ("Dönem projesi" if _tr else "Term project")
-        + ", Programming for Data Science</span></div>",
+        "<dl class='sb-author'>"
+        "<dt>" + ("Öğrenci" if _tr else "Student") + "</dt><dd class='name'>Gül Nihal Arıkaymak</dd>"
+        "<dt>" + ("Numara" if _tr else "Number") + "</dt><dd>0515230031</dd>"
+        "<dt>" + ("Ders" if _tr else "Course") + "</dt><dd>Programming for Data Science</dd>"
+        "</dl>",
         unsafe_allow_html=True,
     )
     st.divider()
