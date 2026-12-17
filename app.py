@@ -147,6 +147,18 @@ st.markdown(
 .field .share {font-family: "Bitter", serif; font-size: 2.1rem; font-weight: 700; line-height: 1.1;}
 .field .group {font-size: 0.9rem; margin-top: 0.2rem;}
 .fields-note {opacity: 0.75; font-size: 0.85rem; margin-bottom: 1.2rem;}
+
+/* Sidebar */
+.sb-title {font-family: "Bitter", serif; font-size: 1.35rem; font-weight: 700; line-height: 1.2;}
+.sb-sub {font-size: 0.85rem; opacity: 0.75; margin: 0.25rem 0 0.4rem 0;}
+.sb-label {font-size: 0.85rem; opacity: 0.75;}
+.sb-acc {font-family: "Bitter", serif; font-size: 2.6rem; font-weight: 700; line-height: 1.05;}
+.sb-err {font-size: 0.95rem; margin: 0.2rem 0 0.5rem 0;}
+.sb-key {display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 0.35rem;}
+.sb-key div {height: 0.7rem; border-radius: 0.2rem;}
+.sb-key-labels {display: flex; justify-content: space-between; font-size: 0.8rem;
+                opacity: 0.8; margin-top: 0.25rem;}
+.sb-author {font-size: 0.85rem; line-height: 1.5;}
 </style>
 """,
     unsafe_allow_html=True,
@@ -156,6 +168,14 @@ st.markdown(
 # Language: the selector is the first element of the sidebar
 # -----------------------------------------------------------------------------
 with st.sidebar:
+    # The title comes before the selector, so it reads the language chosen in the previous run
+    _tr = st.session_state.get("lang") == "TR"
+    st.markdown(
+        "<div class='sb-title'>" + ("Tarım ve Kalkınma" if _tr else "Farming & Development") + "</div>"
+        "<div class='sb-sub'>" + ("Tarım göstergelerinden Dünya Bankası gelir grubu tahmini" if _tr
+                                  else "Predicting World Bank income groups from agriculture") + "</div>",
+        unsafe_allow_html=True,
+    )
     lang = st.radio("Language / Dil", ["EN", "TR"], horizontal=True, key="lang")
 
 
@@ -258,9 +278,14 @@ n_test_countries = df.loc[X_test.index, "iso3"].nunique()
 # Sidebar - model performance stays visible on every tab
 # -----------------------------------------------------------------------------
 with st.sidebar:
+    st.divider()
     st.subheader(t("How reliable is the model?", "Model ne kadar güvenilir?"))
-    st.metric(t("Accuracy", "Doğruluk"), fmt_pct(accuracy))
-    st.metric(t("Error rate", "Hata oranı"), fmt_pct(error_rate))
+    st.markdown(
+        f"<div class='sb-label'>{t('Accuracy', 'Doğruluk')}</div>"
+        f"<div class='sb-acc'>{fmt_pct(accuracy)}</div>"
+        f"<div class='sb-err'>{t('Error rate', 'Hata oranı')}: <b>{fmt_pct(error_rate)}</b></div>",
+        unsafe_allow_html=True,
+    )
     st.caption(t(
         f"Share of correct guesses for {n_test_countries} countries the model never saw during training "
         "(Random Forest, test set).",
@@ -268,10 +293,23 @@ with st.sidebar:
         "(Random Forest, test seti).",
     ))
 
+    # Colour key: every chart uses the same four colours
     st.divider()
-    st.markdown(t("**Prepared by**", "**Hazırlayan**"))
-    st.markdown("Gül Nihal Arıkaymak  \n" + t("Student number: 0515230031", "Öğrenci numarası: 0515230031"))
-    st.caption(t("Term project, Programming for Data Science", "Dönem projesi, Programming for Data Science"))
+    st.markdown(
+        f"<div class='sb-label'>{t('Colours in the charts', 'Grafiklerdeki renkler')}</div>"
+        "<div class='sb-key'>" + "".join(f"<div style='background:{PALETTE[c]}'></div>" for c in CLASS_ORDER) + "</div>"
+        f"<div class='sb-key-labels'><span>{t('Low income', 'Düşük gelir')}</span>"
+        f"<span>{t('High income', 'Yüksek gelir')}</span></div>",
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+    st.markdown(
+        f"<div class='sb-author'>{t('Prepared by', 'Hazırlayan')} <b>Gül Nihal Arıkaymak</b><br>"
+        f"{t('Student number', 'Öğrenci numarası')} 0515230031<br>"
+        f"<span style='opacity:0.75'>{t('Term project, Programming for Data Science', 'Dönem projesi, Programming for Data Science')}</span></div>",
+        unsafe_allow_html=True,
+    )
 
 
 # -----------------------------------------------------------------------------
