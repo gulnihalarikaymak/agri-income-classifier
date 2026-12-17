@@ -268,6 +268,11 @@ with st.sidebar:
         "(Random Forest, test seti).",
     ))
 
+    st.divider()
+    st.markdown(t("**Prepared by**", "**Hazırlayan**"))
+    st.markdown("Gül Nihal Arıkaymak  \n" + t("Student number: 0515230031", "Öğrenci numarası: 0515230031"))
+    st.caption(t("Term project, Programming for Data Science", "Dönem projesi, Programming for Data Science"))
+
 
 # -----------------------------------------------------------------------------
 # Introduction - the one thing a first-time visitor should see
